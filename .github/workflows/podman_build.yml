@@ -136,6 +136,9 @@ jobs:
 
         echo "image_tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
         echo "ghcr_tag=${GHCR_TAG}" >> "$GITHUB_OUTPUT"
+    - name: Verify isolated SSH identities on first boot and restart
+      if: steps.check.outputs.should_build == 'true'
+      run: bash tests/native_image_boot.sh "${{ steps.build.outputs.image_tag }}"
     - name: Save image as tar.gz (OCI archive)
       if: steps.check.outputs.should_build == 'true'
       run: |

@@ -17,10 +17,8 @@ RUN apk update && \
         vim \
         procps \
         tzdata \
-    && rm -rf /var/cache/apk/*
-
-# 生成 SSH 主机密钥
-RUN ssh-keygen -A
+    && rm -rf /var/cache/apk/* && \
+    rm -f /etc/ssh/ssh_host_*
 
 # 配置 sshd
 RUN sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && \
