@@ -24,7 +24,4 @@
 
 ## 说明
 
-- 使用各发行版官方软件包安装 Podman（无守护进程，daemonless 架构）
-- 使用本仓库自编译的基础镜像，优先从 ghcr.io 拉取，无法获取时回退到 GitHub Releases 离线包
 - 支持系统：Ubuntu 22.04、Debian 12、Alpine、AlmaLinux 9、RockyLinux 9、OpenEuler 22.03
-- 支持架构：amd64、arm64
