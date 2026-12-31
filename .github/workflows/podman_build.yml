@@ -1,11 +1,11 @@
 name: Build and Push Podman Images
 permissions:
-  contents: write
+  contents: read
   packages: write
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   script-regression:
@@ -158,42 +158,24 @@ jobs:
         GHCR_TAG="${{ steps.build.outputs.ghcr_tag }}"
         echo "Pushing ${GHCR_TAG}..."
         podman push "${GHCR_TAG}"
-    - name: Upload tar.gz as GitHub Release asset
+    - name: Save tested archive for publication
       if: steps.check.outputs.should_build == 'true'
-      uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        tag_name: ${{ matrix.os }}
-        name: ${{ matrix.os }} images
-        body: |
-          Auto-built Podman images for ${{ matrix.os }}.
-
-          ## 使用方法 / Usage
-
-          ### 从 tar.gz 加载 / Load from tar.gz
-          ```bash
-          # amd64
-          curl -L https://github.com/${{ github.repository }}/releases/download/${{ matrix.os }}/spiritlhl_${{ matrix.os }}_amd64.tar.gz \
-            | podman load
-
-          # arm64
-          curl -L https://github.com/${{ github.repository }}/releases/download/${{ matrix.os }}/spiritlhl_${{ matrix.os }}_arm64.tar.gz \
-            | podman load
-          ```
-
-          ### 从 ghcr.io 拉取 / Pull from ghcr.io
-          ```bash
-          podman pull ghcr.io/${{ github.repository_owner }}/podman:${{ matrix.os }}-amd64
-          podman pull ghcr.io/${{ github.repository_owner }}/podman:${{ matrix.os }}-arm64
-          ```
-        files: ${{ env.TAR_NAME }}
-        make_latest: false
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        name: spiritlhl_${{ matrix.os }}_${{ matrix.arch }}
+        path: ${{ env.TAR_NAME }}
+        if-no-files-found: error
+        retention-days: 1
+        compression-level: 0
+        overwrite: true
     defaults:
       run:
         shell: bash
     needs: script-regression
   manifest:
+    permissions:
+      contents: write
+      packages: write
     name: Create multi-arch manifest for ${{ matrix.os }}
     needs: build
     runs-on: ubuntu-latest
@@ -251,6 +233,17 @@ jobs:
         # 推送 manifest
         podman manifest push "${MANIFEST}" "${MANIFEST}"
         echo "Multi-arch manifest pushed: ${MANIFEST}"
+    - name: Collect tested amd64 and arm64 archives
+      if: steps.check.outputs.should_build == 'true'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: spiritlhl_${{ matrix.os }}_*
+        merge-multiple: true
+    - name: Publish both verified release archives
+      if: steps.check.outputs.should_build == 'true'
+      uses: oneclickvirt/images_auto_list/.github/actions/publish-archives@cac4ae400502e10b7cfa65cd82430d5ee5669cb2
+      with:
+        system: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
